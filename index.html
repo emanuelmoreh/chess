@@ -173,7 +173,7 @@ hr{border:0;border-top:1px solid #3a3835;margin:16px 0}
 <script>
 const $=id=>document.getElementById(id);
 const PIECE=p=>'https://lichess1.org/assets/piece/cburnett/'+(p===p.toUpperCase()?'w':'b')+p.toUpperCase()+'.svg';
-let fens=[new Chess().fen()],sans=[],ucis=[],evals=[],bests=[];
+let fens=[new Chess().fen()],sans=[],ucis=[],evals=[],bests=[],secondEvals=[];
 let idx=0,flipped=false,selected=null,legal=[],setupMode=false,setupPiece='P';
 let setupBoard=Array(64).fill(''),anim=null,dragSq=null;
 let botMode=false,botColor='b',botRating=1200,explainOn=true,forceArrow=false;
@@ -210,10 +210,10 @@ function evaluate(fen,depth=11,skill=20,multipv=1){
   engine.postMessage('go depth '+depth);
  });
 }
-function gameKey(){return 'analysis:'+fens[0]+'|'+ucis.join(',');}
+function gameKey(){return 'analysis2:'+fens[0]+'|'+ucis.join(',');}
 function setGame(moves,startFen,names){
  const chess=startFen?new Chess(startFen):new Chess();
- fens=[chess.fen()];sans=[];ucis=[];evals=[];bests=[];
+ fens=[chess.fen()];sans=[];ucis=[];evals=[];bests=[];secondEvals=[];
  idx=0;selected=null;legal=[];anim=null;forceArrow=false;dragSq=null;
  $('summary').innerHTML='';
  for(const mv of moves){
@@ -223,9 +223,11 @@ function setGame(moves,startFen,names){
  if(names){$('bottomName').innerHTML=names[0];$('topName').innerHTML=names[1];}
  try{
   const saved=JSON.parse(localStorage.getItem(gameKey())||'null');
-  if(saved&&sans.length){evals=saved.evals;bests=saved.bests;
+  if(saved&&sans.length){
+   evals=saved.evals;bests=saved.bests;secondEvals=saved.secondEvals||[];
    $('summary').innerHTML=saved.summary;
-   $('status').textContent='Análise recuperada do salvamento, sem recalcular.';}
+   $('status').textContent='Análise recuperada do salvamento, sem recalcular.';
+  }
  }catch(e){}
  render();
 }
@@ -342,28 +344,83 @@ function uciToSan(fen,uci){
  const m=g.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]||'q'});
  return m?m.san:uci;
 }
+const LIVRO=[
+ 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6',
+ 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3',
+ 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3 Bc5',
+ 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6',
+ 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5',
+ 'e4 c5 c3 Nf6 e5 Nd5 d4 cxd4',
+ 'e4 e6 d4 d5 Nc3 Nf6 e5 Nfd7',
+ 'e4 e6 d4 d5 Nd2 c5 exd5',
+ 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5',
+ 'e4 c6 d4 d5 e5 Bf5 Nf3 e6',
+ 'd4 d5 c4 e6 Nc3 Nf6 Bg5 Be7',
+ 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4',
+ 'd4 Nf6 c4 e6 Nc3 Bb4 e3 O-O',
+ 'd4 Nf6 Bf4 d5 e3 c5 c3 Nc6',
+ 'd4 Nf6 c4 g6 Nc3 Bg7 e4 d6',
+ 'e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6',
+ 'e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4',
+ 'e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4',
+ 'c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5',
+ 'e4 e5 Nf3 d6 d4 exd4 Nxd4 Nf6 Nc3 Be7'
+];
+function ehLivro(i){
+ if(i>=14)return false;
+ const seq=sans.slice(0,i+1).join(' ');
+ return LIVRO.some(linha=>linha===seq||linha.startsWith(seq+' '));
+}
+function cpToWin(cp){
+ const c=Math.max(-1000,Math.min(1000,cp));
+ return 50+50*(2/(1+Math.exp(-0.00368208*c))-1);
+}
+const VALOR={p:1,n:3,b:3,r:5,q:9,k:0};
+function ehSacrificio(i){
+ const antes=new Chess(fens[i]);
+ const mv=antes.moves({verbose:true}).find(m=>
+  m.from+m.to+(m.promotion||'')===ucis[i]);
+ if(!mv)return false;
+ const depois=new Chess(fens[i+1]);
+ const capturas=depois.moves({verbose:true}).filter(m=>m.to===mv.to&&m.captured);
+ if(!capturas.length)return false;
+ const atacante=Math.min(...capturas.map(m=>VALOR[m.piece]));
+ const ganho=mv.captured?VALOR[mv.captured]:0;
+ return VALOR[mv.piece]-ganho>=2&&atacante<VALOR[mv.piece];
+}
 function classify(i){
  if(evals[i]==null||evals[i+1]==null)return null;
- const white=i%2===0;
- const loss=white?evals[i]-evals[i+1]:evals[i+1]-evals[i];
- const isBest=ucis[i]===bests[i];
- const prevLoss=i>0?(white?evals[i]-evals[i-1]:evals[i-1]-evals[i]):0;
- const swing=white?evals[i+1]-evals[i]:evals[i]-evals[i+1];
- if(isBest&&sans[i].includes('x')&&swing>=150&&Math.abs(evals[i])<350)
-  return{nome:'Brilhante',simbolo:'!!',cor:'#26c2a3',loss};
- if(isBest&&prevLoss>=200)
-  return{nome:'Grande Lance',simbolo:'!',cor:'#749bbf',loss};
- if(isBest)return{nome:'Melhor',simbolo:'★',cor:'#81b64c',loss};
- if(prevLoss>=200&&loss>=100)
-  return{nome:'Chance Perdida',simbolo:'✕',cor:'#e58f2a',loss};
- if(loss<=25)return{nome:'Excelente',simbolo:'👍',cor:'#81b64c',loss};
- if(loss<=60)return{nome:'Bom',simbolo:'✓',cor:'#95b776',loss};
- if(loss<=120)return{nome:'Imprecisão',simbolo:'?!',cor:'#f7c631',loss};
- if(loss<=250)return{nome:'Erro',simbolo:'?',cor:'#e58f2a',loss};
- return{nome:'Capivarada',simbolo:'??',cor:'#ca3431',loss};
+ const white=i%2===0,sinal=white?1:-1;
+ const bestWin=cpToWin(sinal*evals[i]);
+ const playedWin=cpToWin(sinal*evals[i+1]);
+ const winLoss=Math.max(0,bestWin-playedWin);
+ const secondWin=secondEvals[i]==null?null:cpToWin(sinal*secondEvals[i]);
+ const base={loss:winLoss,winLoss,bestWin,playedWin};
+
+ if(ehLivro(i))return{...base,nome:'Livro',simbolo:'📖',cor:'#a88865'};
+ if(new Chess(fens[i]).moves().length===1)
+  return{...base,nome:'Forçado',simbolo:'➡',cor:'#969696'};
+ if(winLoss<=2&&bestWin<85&&playedWin>=45&&ehSacrificio(i))
+  return{...base,nome:'Brilhante',simbolo:'!!',cor:'#26c2a3'};
+ if(winLoss<=1&&secondWin!=null&&bestWin-secondWin>=15)
+  return{...base,nome:'Grande Lance',simbolo:'!',cor:'#749bbf'};
+ if(i>0){
+  const winAntesDoErro=cpToWin(sinal*evals[i-1]);
+  if(bestWin-winAntesDoErro>=15&&winLoss>=10&&playedWin<=62)
+   return{...base,nome:'Chance Perdida',simbolo:'✕',cor:'#e58f2a'};
+ }
+ if(ucis[i]===bests[i]||winLoss<=0.5)
+  return{...base,nome:'Melhor',simbolo:'★',cor:'#81b64c'};
+ if(winLoss<=2)return{...base,nome:'Excelente',simbolo:'👍',cor:'#81b64c'};
+ if(winLoss<=5)return{...base,nome:'Bom',simbolo:'✓',cor:'#95b776'};
+ if(winLoss<=10)return{...base,nome:'Imprecisão',simbolo:'?!',cor:'#f7c631'};
+ if(winLoss<=20)return{...base,nome:'Erro',simbolo:'?',cor:'#e58f2a'};
+ return{...base,nome:'Capivarada',simbolo:'??',cor:'#ca3431'};
 }
 function fraseExplicacao(i,c){
  const san=sans[i];
+ if(c.nome==='Livro')return 'Lance de teoria de abertura, já conhecido e testado.';
+ if(c.nome==='Forçado')return 'Era o único lance legal na posição.';
  if(c.nome==='Capivarada')return 'Esse lance perde material ou entrega a posição. Era o momento de parar e conferir as ameaças do oponente.';
  if(c.nome==='Chance Perdida')return 'O oponente tinha acabado de errar e aqui dava pra punir. Esse lance deixou a vantagem escapar.';
  if(c.nome==='Erro')return 'Esse lance piora a posição de forma clara. Compare com a seta do melhor lance.';
@@ -392,7 +449,8 @@ function showMoveInfo(){
   '<span id="evalChip">'+(ev>0?'+':'')+ev.toFixed(2)+'</span></div>'+
   (explainOn?'<div class="frase">'+fraseExplicacao(i,c)+
    (ucis[i]!==bests[i]?'<br>O melhor era <b>'+bestSan+'</b>.':'')+
-   '<br><span class="small">Perda aproximada: '+(Math.max(0,c.loss)/100).toFixed(1)+' peões</span></div>':'');
+   '<br><span class="small">Chance de vitória: '+c.bestWin.toFixed(0)+'% → '+
+   c.playedWin.toFixed(0)+'% (perdeu '+c.winLoss.toFixed(1)+'%)</span></div>':'');
 }
 function render(){
  const arr=boardArray(),board=$('board');board.innerHTML='';
@@ -543,7 +601,7 @@ function updateEval(){
   for(let i=0;i<sans.length;i++){
    const c=classify(i);
    if(!c||evals[i+1]==null)continue;
-   if(['Bom','Excelente','Melhor'].includes(c.nome))continue;
+   if(['Bom','Excelente','Melhor','Livro','Forçado'].includes(c.nome))continue;
    ctx.fillStyle=c.cor;ctx.beginPath();
    ctx.arc(X(i+1),Y(evals[i+1]),6,0,7);ctx.fill();
   }
@@ -558,32 +616,40 @@ $('graph').onclick=e=>{
 };
 async function analyzeOne(){
  $('status').textContent='Stockfish pensando...';
- const r=await evaluate(fens[idx],13);
- evals[idx]=r.cp;bests[idx]=r.best;render();
+ const r=await evaluate(fens[idx],13,20,2);
+ evals[idx]=r.cp;bests[idx]=r.best;
+ secondEvals[idx]=r.lines[1]
+  ?(fens[idx].split(' ')[1]==='w'?r.lines[1].score:-r.lines[1].score):null;
+ render();
  $('status').textContent='Avaliação '+(r.cp/100).toFixed(2)+
   ' • melhor lance '+uciToSan(fens[idx],r.best);
 }
 async function analyzeAll(){
  if(!sans.length)return alert('Carregue uma partida ou jogue contra o bot primeiro.');
  botMode=false;
- evals=Array(fens.length).fill(null);bests=Array(fens.length).fill(null);
+ evals=Array(fens.length).fill(null);
+ bests=Array(fens.length).fill(null);
+ secondEvals=Array(fens.length).fill(null);
  for(let i=0;i<fens.length;i++){
   $('status').textContent='Analisando posição '+(i+1)+' de '+fens.length+'...';
-  const r=await evaluate(fens[i],11);
-  evals[i]=r.cp;bests[i]=r.best;idx=i;render();
+  const r=await evaluate(fens[i],11,20,2);
+  evals[i]=r.cp;bests[i]=r.best;
+  secondEvals[i]=r.lines[1]
+   ?(fens[i].split(' ')[1]==='w'?r.lines[1].score:-r.lines[1].score):null;
+  idx=i;render();
  }
- const win=cp=>50+50*(2/(1+Math.exp(-0.00368208*cp))-1),acc=[[],[]];
+ const acc=[[],[]];
  for(let i=0;i<sans.length;i++){
-  const before=i%2===0?win(evals[i]):100-win(evals[i]);
-  const after=i%2===0?win(evals[i+1]):100-win(evals[i+1]);
-  acc[i%2].push(Math.max(0,Math.min(100,
-   103.1668*Math.exp(-0.04354*Math.max(0,before-after))-3.1669)));
+  const c=classify(i);
+  const nota=c?Math.max(0,Math.min(100,
+   103.1668*Math.exp(-0.04354*c.winLoss)-3.1669)):100;
+  acc[i%2].push(nota);
  }
  const avg=a=>a.length?(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1):'-';
  $('summary').innerHTML='⚪ Precisão brancas <b>'+avg(acc[0])+'%</b><br>'+
   '⚫ Precisão pretas <b>'+avg(acc[1])+'%</b>';
  try{localStorage.setItem(gameKey(),JSON.stringify(
-  {evals,bests,summary:$('summary').innerHTML}));}catch(e){}
+  {evals,bests,secondEvals,summary:$('summary').innerHTML}));}catch(e){}
  $('status').textContent='Análise pronta e salva. Use Próximo pra revisar lance a lance.';
  go(0);
 }
