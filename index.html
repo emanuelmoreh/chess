@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Revisão da Partida - Estilo Chess.com</title>
-  <script src="https://cloudflare.com"></script>
   <style>
     :root {
       --bg-dark: #262421;
@@ -14,16 +13,7 @@
       --text-muted: #b0aea9;
       --light-sq: #ebecd0;
       --dark-sq: #739552;
-      --highlight-sq: rgba(245, 246, 130, 0.75);
-
-      /* Cores Chess.com */
-      --cls-book: #a88865;
-      --cls-best: #96bc4b;
-      --cls-excellent: #96bc4b;
-      --cls-good: #95b776;
-      --cls-inaccuracy: #f7c631;
-      --cls-mistake: #e58f2a;
-      --cls-blunder: #ca3431;
+      --highlight-sq: rgba(245, 246, 130, 0.78);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
@@ -46,7 +36,6 @@
       align-items: start;
     }
 
-    /* Área do Tabuleiro + Barra de Avaliação */
     .board-section {
       display: flex;
       gap: 12px;
@@ -54,11 +43,11 @@
       background: var(--bg-panel);
       padding: 16px;
       border-radius: 10px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
 
     .eval-bar-container {
-      width: 28px;
+      width: 30px;
       height: 520px;
       background: #403d39;
       border-radius: 4px;
@@ -72,14 +61,14 @@
     .eval-black {
       background: #2b2926;
       width: 100%;
-      transition: height 0.35s ease;
+      transition: height 0.3s ease;
     }
 
     .eval-white {
       background: #ffffff;
       width: 100%;
       flex: 1;
-      transition: height 0.35s ease;
+      transition: height 0.3s ease;
     }
 
     .eval-score {
@@ -116,6 +105,7 @@
       border-radius: 4px;
       font-size: 12px;
       color: var(--text-muted);
+      margin-left: 6px;
     }
 
     .chessboard {
@@ -126,6 +116,7 @@
       overflow: hidden;
       user-select: none;
       position: relative;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
 
     .square {
@@ -135,18 +126,27 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      font-size: 46px;
     }
 
-    .square.light { background-color: var(--light-sq); color: #111; }
-    .square.dark { background-color: var(--dark-sq); color: #111; }
+    .square.light { background-color: var(--light-sq); }
+    .square.dark { background-color: var(--dark-sq); }
     .square.highlight { background-color: var(--highlight-sq) !important; }
 
-    .piece-img {
-      width: 54px;
-      height: 54px;
+    .piece-glyph {
+      font-size: 50px;
+      line-height: 1;
       pointer-events: none;
-      filter: drop-shadow(0 2px 2px rgba(0,0,0,0.35));
+      font-family: "Segoe UI Symbol", "DejaVu Sans", "Arial Unicode MS", sans-serif;
+    }
+
+    .piece-w {
+      color: #ffffff;
+      text-shadow: 0 0 2px #000, 0 2px 3px rgba(0,0,0,0.85), 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000, 0 1px 0 #000;
+    }
+
+    .piece-b {
+      color: #1a1917;
+      text-shadow: 0 1px 1px rgba(255,255,255,0.35), 0 2px 3px rgba(0,0,0,0.4);
     }
 
     .coord-rank {
@@ -156,6 +156,7 @@
       font-size: 11px;
       font-weight: 700;
     }
+
     .coord-file {
       position: absolute;
       bottom: 2px;
@@ -163,38 +164,37 @@
       font-size: 11px;
       font-weight: 700;
     }
+
     .light .coord-rank, .light .coord-file { color: var(--dark-sq); }
     .dark .coord-rank, .dark .coord-file { color: var(--light-sq); }
 
-    /* Ícone flutuante de classificação na casa de destino */
     .move-badge-board {
       position: absolute;
-      top: -4px;
-      right: -4px;
+      top: 2px;
+      right: 2px;
       width: 24px;
       height: 24px;
       border-radius: 50%;
       color: #fff;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 900;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.65);
       z-index: 10;
       border: 2px solid #262421;
     }
 
-    /* Painel Direito: Revisão e Lista de Lances */
     .review-panel {
       background: var(--bg-panel);
       border-radius: 10px;
       padding: 20px;
       display: flex;
       flex-direction: column;
-      gap: 16px;
+      gap: 14px;
       height: 616px;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
     }
 
     .review-header {
@@ -202,10 +202,10 @@
       justify-content: space-between;
       align-items: center;
       border-bottom: 1px solid #403d39;
-      padding-bottom: 12px;
+      padding-bottom: 10px;
     }
 
-    .review-header h1 { font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    .review-header h1 { font-size: 18px; }
 
     .accuracy-boxes {
       display: grid;
@@ -223,7 +223,7 @@
     }
 
     .acc-score {
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
       padding: 4px 10px;
       border-radius: 6px;
@@ -231,21 +231,19 @@
     .acc-white { background: #fff; color: #111; }
     .acc-black { background: #3b3936; color: #fff; border: 1px solid #666; }
 
-    /* Gráfico SVG */
     .chart-box {
       background: var(--bg-card);
       border-radius: 8px;
       padding: 8px;
       height: 75px;
     }
-    svg { width: 100%; height: 100%; overflow: visible; }
+    .chart-box svg { width: 100%; height: 100%; display: block; }
 
-    /* Caixa de Comentário do Coach */
     .coach-box {
       background: var(--bg-card);
-      border-left: 5px solid var(--cls-best);
+      border-left: 5px solid #96bc4b;
       border-radius: 8px;
-      padding: 14px;
+      padding: 12px 14px;
       min-height: 92px;
       display: flex;
       flex-direction: column;
@@ -272,19 +270,18 @@
     .coach-desc {
       font-size: 13.5px;
       color: #dcdad5;
-      line-height: 1.45;
+      line-height: 1.4;
     }
 
-    /* Lista de Lances */
     .moves-list {
       flex: 1;
       background: var(--bg-card);
       border-radius: 8px;
-      padding: 10px;
+      padding: 8px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
     }
 
     .move-row {
@@ -292,8 +289,7 @@
       grid-template-columns: 36px 1fr 1fr;
       align-items: center;
       font-size: 13px;
-      padding: 3px 6px;
-      border-radius: 4px;
+      padding: 2px 4px;
     }
 
     .move-num { color: var(--text-muted); font-weight: 600; }
@@ -309,11 +305,11 @@
     }
 
     .move-cell:hover { background: #33312d; }
-    .move-cell.active { background: #48453f; box-shadow: inset 0 0 0 1px #777; }
+    .move-cell.active { background: #48453f; box-shadow: inset 0 0 0 1px #888; }
 
     .dot-cls {
-      width: 16px;
-      height: 16px;
+      width: 17px;
+      height: 17px;
       border-radius: 50%;
       display: inline-flex;
       align-items: center;
@@ -324,7 +320,6 @@
       flex-shrink: 0;
     }
 
-    /* Controles */
     .controls {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
@@ -340,15 +335,14 @@
       font-size: 15px;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.15s;
     }
-    button:hover { background: #4e4b46; }
+    button:hover { background: #504d48; }
 
     @media (max-width: 920px) {
       .app-container { grid-template-columns: 1fr; }
       .chessboard { grid-template-columns: repeat(8, 42px); grid-template-rows: repeat(8, 42px); }
       .square { width: 42px; height: 42px; }
-      .piece-img { width: 36px; height: 36px; }
+      .piece-glyph { font-size: 32px; }
       .eval-bar-container { height: 336px; }
       .review-panel { height: auto; }
     }
@@ -357,12 +351,11 @@
 <body>
 
 <div class="app-container">
-  <!-- Esquerda: Tabuleiro + Barra de Avaliação -->
   <div class="board-section">
     <div class="eval-bar-container">
       <div class="eval-score top" id="evalTop">-9.0</div>
-      <div class="eval-black" id="evalBlack" style="height: 85%;"></div>
-      <div class="eval-white" id="evalWhite" style="height: 15%;"></div>
+      <div class="eval-black" id="evalBlack" style="height: 82%;"></div>
+      <div class="eval-white" id="evalWhite" style="height: 18%;"></div>
       <div class="eval-score bottom" id="evalBottom"></div>
     </div>
 
@@ -381,11 +374,10 @@
     </div>
   </div>
 
-  <!-- Direita: Revisão de Partida -->
   <div class="review-panel">
     <div class="review-header">
       <h1>🔍 Revisão da Partida</h1>
-      <span style="font-size: 12px; color: var(--text-muted);">Setas ◀ ▶ para navegar</span>
+      <span style="font-size: 12px; color: var(--text-muted);">Use ◀ ▶ no teclado</span>
     </div>
 
     <div class="accuracy-boxes">
@@ -403,3 +395,17 @@
         </div>
         <div class="acc-score acc-black">84.2%</div>
       </div>
+    </div>
+
+    <div class="chart-box">
+      <svg id="evalChart" viewBox="0 0 400 60" preserveAspectRatio="none"></svg>
+    </div>
+
+    <div class="coach-box" id="coachBox">
+      <div class="coach-title" id="coachTitle">Posição Inicial</div>
+      <div class="coach-desc" id="coachDesc">Clique em ▶ para avançar lance a lance.</div>
+    </div>
+
+    <div class="moves-list" id="movesList"></div>
+
+    <div class="controls">
